@@ -1,0 +1,44 @@
+{
+  "session": "2026-12-01",
+  "effectiveSession": "2026-12-02",
+  "source": "ChartExchange daily technical series, continued from November 30; technical H/L/C may differ from the consolidated market close displayed.",
+  "fields": [
+    "high",
+    "low",
+    "close",
+    "trueRange",
+    "WilderATR14",
+    "highestClose",
+    "nextTrailing"
+  ],
+  "series": {
+    "ASO": [
+      69.45,
+      68.33,
+      69.08,
+      1.46,
+      2.5746132451926633,
+      73.94,
+      66.37
+    ],
+    "EXLS": [
+      44.76,
+      44.15,
+      44.2,
+      0.61,
+      1.1536803993825964,
+      45.76,
+      42.3
+    ],
+    "ULTA": [
+      655.18,
+      643,
+      644.67,
+      12.18,
+      17.313344110577408,
+      665.13,
+      613.19
+    ]
+  },
+  "formula": "max(priorTrailing, fixedStop, highestClose - 3 * WilderATR14); round published reference to cents."
+}
