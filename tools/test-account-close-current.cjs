@@ -7,6 +7,9 @@ const {t,c}=m.exports(root),contract=require('./reviewed-ledger-contract.json'),
 assert.equal(c.FP.ops.length,contract.opsRowsIncludingHeader);
 assert.equal(sha(JSON.stringify(c.FP.ops)),contract.opsSha256,'Current public ledger unchanged');
 assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.priorOpsRowsIncludingHeader))),contract.priorOpsSha256,'Prior reviewed ledger prefix remains immutable');
+assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec4BeforeTelRowsIncludingHeader))),contract.dec4BeforeTelSha256,'December 4 pre-TEL ledger matches the reviewed publication');
+const latestTEL=t.S.ops.filter(o=>o.ticker==='TEL').at(-1);
+assert.deepEqual([latestTEL.date,latestTEL.shares,latestTEL.exec,latestTEL.stop],['2026-12-04',35,216.7,null]);
 const old=t.PARTS.hist(require('./load-accounting-nov6-fixture.cjs')().hist);
 for(const [ticker,dates] of Object.entries(old))for(const [date,price] of Object.entries(dates))assert.equal(t.S.hist[ticker][date],price,`${ticker} ${date}: historical price is immutable`);
 const latest=Object.keys(t.S.hist.SPY).sort().at(-1);assert.equal(latest,t.S.snapshot,'Manifest matches saved SPY history');

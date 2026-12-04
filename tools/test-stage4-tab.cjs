@@ -118,3 +118,16 @@ if(dec4){
  }
  console.log('PASS Dec4 ASO paper exit with eight remaining Stage 4 cards and separately dated reference closes.');
 }
+const telDec4=reports.find(r=>r.id==='A792');
+assert(telDec4,'December 4 TEL intraday report');
+assert.equal(telDec4.stage4Dashboard.priceSession,'2026-12-03');
+assert.equal(t.stage4Reports()[0].report.id,'A792');
+const telCard=t.stage4Positions(telDec4).find(p=>p.ticker==='TEL');
+assert.equal(t.stage4Positions(telDec4).length,9);
+assert.equal(telCard.price,216.41);
+assert.equal(telCard.stop,null,'The reference is not an adopted stop');
+assert.equal(telCard.trailing,null);
+assert(telCard.inactive);
+assert.match(telDec4.text,/35 acciones a \$216,70/);
+assert.match(telDec4.text,/Stop manual de referencia \$196,00/);
+assert(!/\b\d{2}:\d{2}:\d{2}\b|libfile_|Sentinel_|Calpico/.test(telDec4.text));

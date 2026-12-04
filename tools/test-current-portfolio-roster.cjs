@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict'),Modu
 const root=path.resolve(__dirname,'..'),filename=path.join(__dirname,'load-stock-profiles.cjs'),m=new Module(filename,module);m.filename=filename;m.paths=module.paths;
 m._compile(fs.readFileSync(filename,'utf8').replace('profileRoute,renderProfile,','profileRoute,renderProfile,positions,currentPositions,pendingExitAccounting,acctCalc,publishedAccountSummary,approvalStatus,vCartera,vPosiciones,vInicio,vOperaciones,equitySeries,'),filename);
 const {t}=m.exports(root), ids=x=>Array.from(x,p=>p.ticker).sort();
-const expected=['ADSK','BSY','EXLS','FA','H','JXN','TXN','ULTA'];
+const expected=['ADSK','BSY','EXLS','FA','H','JXN','TEL','TXN','ULTA'];
 assert.deepEqual(ids(t.currentPositions()),expected);
 assert.deepEqual(ids(t.positions().list.filter(p=>p.shares>0)),expected);
 assert.equal(t.pendingExitAccounting(),false);
@@ -30,7 +30,7 @@ for(const lang of ['es','en']){
  assert(!html.includes('class="hero-num">—</div>'));
  assert(html.indexOf(lang==='en'?'Incomplete public accounting':'Contabilidad pública incompleta')<html.indexOf('class="hero-num"'));
  const donut=html.match(/<ul class="alloc-list">([\s\S]*?)<\/ul>/)[1], bars=html.match(/<div class="plbars"([\s\S]*?)<\/div><\/div><\/div>/)[1];
- for(const k of expected)assert(donut.includes('>'+k+'<'),k);
+ for(const k of expected.filter(k=>k!=='FA'))assert(donut.includes('>'+k+'<'),k); assert(donut.includes(lang==='en'?'Others':'Otras'));
  for(const k of ['EXLS','JXN','ULTA'])assert(bars.includes('>'+k+'<'),k);
  for(const k of ['ADSK','BSY','FA','H','TXN'])assert(!bars.includes('>'+k+'<'),'Unknown fee does not imply a net P&L: '+k);
  for(const k of ['ASO','DOCU','CTSH','Cash','Efectivo'])assert(!donut.includes('>'+k+'<')&&!bars.includes('>'+k+'<'),k);
@@ -43,4 +43,4 @@ const old=t.S.ops.find(r=>r.ticker==='CTSH'&&r.shares===41);
 t.S.ops.push({...old,date:'2026-11-23 10:00',shares:5,exec:60,fee:0});
 assert.equal(t.currentPositions().find(p=>p.ticker==='CTSH').shares,5,'A later recorded purchase reopens without bringing back old shares');
 assert.equal(t.pendingExitAccounting(),false,'A later position does not change a reconciled earlier exit');
-console.log('PASS verified current 8 positions, bilingual cards, archive and reopen behavior.');
+console.log('PASS verified current 9 positions, bilingual cards, archive and reopen behavior.');

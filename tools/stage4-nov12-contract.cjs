@@ -2,6 +2,19 @@
 const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 function legacy(root,a){
+ // Project the reviewed TEL addition only when replaying dated November fixtures.
+ const tel=a.reports.filter(r=>r.id==='A792');
+ if(tel.length){
+  assert.equal(tel.length,1);
+  assert.equal(tel[0].marketSession,'2026-12-04');
+  assert(tel[0].managementResearchOnly);
+  const mg=a.c.FP.ges.filter(r=>r[2]==='A792');
+  assert(mg.length===0||(mg.length===1&&mg[0][0]==='TEL'&&mg[0][5]===null));
+  a.c.FP.ges=a.c.FP.ges.filter(r=>r[2]!=='A792');a.t.S.ges=a.t.PARTS.ges(a.c.FP.ges);
+  a.reports=a.reports.filter(r=>r.id!=='A792');a.t.S.lib=a.reports;a.c.window.FP_LIB.reports=a.reports;
+  a.c.window.FP_MANIFEST.libraryFiles=a.c.window.FP_MANIFEST.libraryFiles.filter(f=>f!=='data/lib-stage4-dec4-tel.js');
+  a.profiles=a.t.profiles();
+ }
  // Remove the reviewed December 4 successor only in dated November fixtures.
  const fresh=a.reports.filter(r=>r.id==='A789');
  if(fresh.length){
