@@ -2,10 +2,11 @@
 // of the dated accounting fixtures used by the execution regression tests.
 const fs=require('fs'),path=require('path'),assert=require('assert/strict'),Module=require('module'),crypto=require('crypto');
 const root=path.resolve(__dirname,'..'),filename=path.join(__dirname,'load-stock-profiles.cjs'),m=new Module(filename,module);m.filename=filename;m.paths=module.paths;
-m._compile(fs.readFileSync(filename,'utf8').replace('profileRoute,renderProfile,','profileRoute,renderProfile,positions,acctCalc,equitySeries,'),filename);
+m._compile(fs.readFileSync(filename,'utf8').replace('profileRoute,renderProfile,','profileRoute,renderProfile,positions,acctCalc,equitySeries,unpublishedFeeDate,'),filename);
 const {t,c}=m.exports(root),contract=require('./reviewed-ledger-contract.json'),sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 assert.equal(c.FP.ops.length,contract.opsRowsIncludingHeader);
 assert.equal(sha(JSON.stringify(c.FP.ops)),contract.opsSha256,'Current public ledger unchanged');
+assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.priorOpsRowsIncludingHeader))),contract.priorOpsSha256,'Prior reviewed ledger prefix remains immutable');
 const old=t.PARTS.hist(require('./load-accounting-nov6-fixture.cjs')().hist);
 for(const [ticker,dates] of Object.entries(old))for(const [date,price] of Object.entries(dates))assert.equal(t.S.hist[ticker][date],price,`${ticker} ${date}: historical price is immutable`);
 const latest=Object.keys(t.S.hist.SPY).sort().at(-1);assert.equal(latest,t.S.snapshot,'Manifest matches saved SPY history');
@@ -16,13 +17,14 @@ for(const [ticker,q] of Object.entries(t.S.acct.prices)){
 }
 // Check every appended session, not just the final point. A missing intermediate
 // held-symbol close must not silently disappear from the equity curve.
-for(const date of Object.keys(t.S.hist.SPY).filter(d=>d>'2026-11-06').sort()){
+const incomplete=t.unpublishedFeeDate();
+for(const date of Object.keys(t.S.hist.SPY).filter(d=>d>'2026-11-06'&&(!incomplete||d<incomplete)).sort()){
  const held={};for(const op of t.S.ops)if(op.date.slice(0,10)<=date)held[op.ticker]=(held[op.ticker]||0)+op.shares*(op.type==='Venta'?-1:1);
  for(const [ticker,qty] of Object.entries(held))if(qty>1e-6)assert(Number.isFinite(t.S.hist[ticker]?.[date])&&t.S.hist[ticker][date]>0,`${ticker} ${date}: every appended session requires its own close`);
 }
-const eq=t.equitySeries(null);assert.equal(eq.at(-1).d,t.S.snapshot,'Latest historical session has complete held-symbol coverage');
+const eq=t.equitySeries(null);const expected=Object.keys(t.S.hist.SPY).filter(d=>!incomplete||d<incomplete).sort().at(-1);assert.equal(eq.at(-1).d,expected,'Net history stops before an unpublished fee; preceding sessions remain covered');
 const tradeDate=t.S.ops.map(x=>x.date.slice(0,10)).sort().at(-1);
-if(t.S.snapshot>=tradeDate){
+if(!incomplete&&t.S.snapshot>=tradeDate){
  const X=t.acctCalc();for(const k of ['cash','total','realized','totPL','ret'])assert(Number.isFinite(X[k]),k);
  assert(Math.abs(eq.at(-1).v-X.total)<1e-7,'Saved equity agrees with account total');
  assert.equal(t.S.acct.spy,t.S.hist.SPY[t.S.snapshot]);

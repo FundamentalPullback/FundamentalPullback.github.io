@@ -100,3 +100,21 @@ if(close18) {
  }
  console.log('PASS Nov18 close: four controls, preserved intraday archive, no private execution data.');
 }
+const dec4=reports.find(r=>r.id==='A789');
+if(dec4){
+ assert.equal(dec4.marketSession,'2026-12-04');
+ assert.equal(dec4.stage4Dashboard.priceSession,'2026-12-03');
+ const current=t.stage4Positions(dec4);
+ assert.deepEqual(Array.from(current,p=>p.ticker).sort(),['ADSK','BSY','EXLS','FA','H','JXN','TXN','ULTA']);
+ assert.equal(current.find(p=>p.ticker==='BSY').price,42.43);
+ assert.equal(current.find(p=>p.ticker==='TXN').stop,275.33);
+ assert.match(dec4.text,/155 acciones restantes.*66,93/);
+ assert(!/\b\d{2}:\d{2}:\d{2}\b|libfile_|Sentinel_|Calpico/.test(dec4.text));
+ for(const lang of ['es','en']){
+  t.setLang(lang);t.S.libState='ok';t.profileRoute('stage4/A789');const h=t.vStage4();
+  assert.equal((h.match(/class="s4-card /g)||[]).length,8);
+  assert(!h.includes('class="s4-ticker">ASO'));
+  assert(h.includes(lang==='es'?'ASO cerrada':'ASO closed'));
+ }
+ console.log('PASS Dec4 ASO paper exit with eight remaining Stage 4 cards and separately dated reference closes.');
+}

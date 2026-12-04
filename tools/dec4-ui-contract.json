@@ -1,0 +1,91 @@
+{
+  "beforeSha256": "902e3d56ba5ba0b182eff109ef811e56e01bfe04a6fcf2e2f559ed838651d66b",
+  "afterSha256": "f44ddd95ee341f98555805d0d75a40118dc9ea1c4346fb669142bc56df96c36a",
+  "replacements": [
+    {
+      "before": "    var totC = prow.reduce(function (a, p) { return a + p.cost; }, 0);\n",
+      "after": "    var totC = prow.some(function (p) { return p.cost === null; }) ? null : prow.reduce(function (a, p) { return a + p.cost; }, 0);\n",
+      "beforeLine": 1878
+    },
+    {
+      "before": "    return '<section class=\"panel\" data-gross-accounting=\"true\"><h3>'+esc(pt('Resultado realizado bruto del registro publicado','Gross realized result of published trades'))+'</h3><b>'+esc(fmtM(gross))+'</b><p>'+esc(pt('Antes de todas las comisiones. Solo operaciones y precios publicados; no es el saldo del bróker ni el resultado neto. Los totales netos siguen pendientes de las comisiones no publicadas.','Before all fees. Published trades and prices only; this is not the broker balance or net result. Net totals remain pending unpublished fees.'))+'</p></section>';\n",
+      "after": "    return '<section class=\"panel\" data-gross-accounting=\"true\"><h3>'+esc(pt('Resultado realizado bruto del registro publicado','Gross realized result of published trades'))+'</h3><b>'+esc(fmtM(gross))+'</b><p>'+esc(pt('Antes de todas las comisiones. Solo operaciones publicadas; excluye las salidas sin registrar. No es el saldo del bróker ni el resultado neto.','Before all fees. Covers only published trades and excludes any unrecorded exits. Not the broker balance or net result.'))+'</p></section>';\n",
+      "beforeLine": 1928
+    },
+    {
+      "before": "      var p = pos[r.ticker]; if (!p) { p = pos[r.ticker] = { ticker: r.ticker, shares: 0, cost: 0, realized: 0, stop: null }; order.push(r.ticker); }\n",
+      "after": "      var p = pos[r.ticker]; if (!p) { p = pos[r.ticker] = { ticker: r.ticker, shares: 0, cost: 0, grossCost: 0, realized: 0, stop: null }; order.push(r.ticker); }\n",
+      "beforeLine": 1958
+    },
+    {
+      "before": "      if (!sell) { p.shares += r.shares; p.cost = p.cost !== null && fee !== null ? p.cost + r.shares * r.exec + fee : null; }\n",
+      "after": "      if (!sell) { p.shares += r.shares; p.grossCost += r.shares * r.exec; p.cost = p.cost !== null && fee !== null ? p.cost + r.shares * r.exec + fee : null; }\n",
+      "beforeLine": 1964
+    },
+    {
+      "before": "        p.realized = p.realized !== null && pnl !== null ? p.realized + pnl : null; p.cost = p.cost !== null && avg !== null ? p.cost - r.shares * avg : null; p.shares -= r.shares;\n",
+      "after": "        p.realized = p.realized !== null && pnl !== null ? p.realized + pnl : null; p.grossCost -= r.shares * p.grossCost / p.shares; p.cost = p.cost !== null && avg !== null ? p.cost - r.shares * avg : null; p.shares -= r.shares;\n",
+      "beforeLine": 1968
+    },
+    {
+      "before": "      pt(\"DOCU y CTSH cerraron el 18 de noviembre (Stage 4 A600). No figuran como abiertas. El historial conserva el registro publicado, que todavía no incorpora esas salidas; el efectivo y el valor total actuales no se infieren.\",\n        \"DOCU and CTSH closed on November 18 (Stage 4 A600). They are not shown as open. The historical PAPER record has not incorporated those exits; current cash and total account value are not inferred.\"));\n",
+      "after": "      pt(\"DOCU y CTSH cerraron el 18 de noviembre (Stage 4 A600). No figuran como abiertas. El diario público no contiene esas ejecuciones ni algunas comisiones de compra; no se infieren efectivo, patrimonio ni rentabilidad neta actuales.\",\n        \"DOCU and CTSH closed on November 18 (Stage 4 A600). They are not shown as open. The public ledger lacks those fills and some purchase fees. Current cash, account value and net performance are not inferred.\"));\n",
+      "beforeLine": 1995
+    },
+    {
+      "before": "      x += '<dl class=\"kv\"><div><dt>' + esc(K.shares) + \"</dt><dd>\" + esc(fmtSh(p.shares)) + \"</dd></div><div><dt>\" + esc(K.avg) + \"</dt><dd>\" + esc(fmtM(p.avg)) + \"</dd></div>\" +\n",
+      "after": "      x += '<dl class=\"kv\"><div><dt>' + esc(K.shares) + \"</dt><dd>\" + esc(fmtSh(p.shares)) + \"</dd></div><div><dt>\" + esc(p.avg === null ? pt(\"Coste medio sin comisiones\", \"Average cost before fees\") : K.avg) + \"</dt><dd>\" + esc(fmtM(p.avg === null ? p.grossCost / p.shares : p.avg)) + \"</dd></div>\" +\n",
+      "beforeLine": 2049
+    },
+    {
+      "before": "    var openCost = sum(open, \"cost\"), invested = missing.length ? null : sum(open, \"value\"), unreal = missing.length || P.incompleteFees ? null : sum(open, \"upl\"), realized = sum(P.list, \"realized\"), day = sum(open, \"dayAmt\");\n",
+      "after": "    var openCost = open.some(function(p) { return p.cost === null; }) ? null : sum(open, \"cost\"), invested = missing.length ? null : sum(open, \"value\"), unreal = missing.length || P.incompleteFees ? null : sum(open, \"upl\"), realized = sum(P.list, \"realized\"), day = sum(open, \"dayAmt\");\n",
+      "beforeLine": 2357
+    },
+    {
+      "before": "    if (!X.pending) return X;\n",
+      "after": "    if (!X.pending && !X.P.incompleteFees) return X;\n",
+      "beforeLine": 2381
+    },
+    {
+      "before": "    h = (X.pending ? reconciliationNotice() : \"\") + grossAccountingPanel() + h;\n    h += incompleteAccountingNotice() + priceStatus() + livePanel(open, cash);\n",
+      "after": "    if (P.incompleteFees && !X.pending) {\n      var grossHistory = equitySeries(null, null, true), lastGross = grossHistory && grossHistory[grossHistory.length - 1];\n      if (lastGross) h += '<section class=\"panel\" data-gross-history=\"true\"><h3>' + esc(pt(\"Valor PAPER bruto al último cierre\", \"Gross PAPER value at the last close\")) + '</h3><b>' + esc(fmtM(lastGross.v)) + '</b><p>' + esc(fmtD(lastGross.d) + ' · ' + pt(\"Reconstrucción con operaciones publicadas y cierres verificados, antes de todas las comisiones. No es el saldo del bróker. El gráfico superior conserva solo los cierres netos disponibles.\", \"Reconstructed from published fills and verified closes, before all fees. Not a broker balance. The chart above retains only available net closes.\")) + '</p></section>';\n    }\n    h = (X.pending ? reconciliationNotice() : incompleteAccountingNotice()) + grossAccountingPanel() + h;\n    h += priceStatus() + livePanel(open, cash);\n",
+      "beforeLine": 2414
+    },
+    {
+      "before": "    var slices = byVal.slice(0, 7).map(function (p, i) { return { label: p.ticker, value: p.value, color: \"var(--s\" + (i + 1) + \")\" }; });\n    if (byVal.length > 7) slices.push({ label: K.others, value: sum(byVal.slice(7), \"value\"), color: \"var(--s8)\" });\n",
+      "after": "    var stockOnly = total === null, maxSlices = stockOnly ? 8 : 7;\n    var slices = byVal.slice(0, maxSlices).map(function (p, i) { return { label: p.ticker, value: p.value, color: \"var(--s\" + (i + 1) + \")\" }; });\n    if (byVal.length > maxSlices) slices.push({ label: K.others, value: sum(byVal.slice(maxSlices), \"value\"), color: \"var(--s8)\" });\n",
+      "beforeLine": 2432
+    },
+    {
+      "before": "      '<text x=\"100\" y=\"96\" text-anchor=\"middle\" class=\"d-big\">' + esc(X.pending ? String(open.length) : fmtP(total ? invested / total : null, 0)) + '</text><text x=\"100\" y=\"116\" text-anchor=\"middle\" class=\"d-small\">' + esc(X.pending ? pt(\"Posiciones\", \"Positions\") : K.invested) + \"</text></svg>\" +\n",
+      "after": "      '<text x=\"100\" y=\"96\" text-anchor=\"middle\" class=\"d-big\">' + esc(stockOnly ? String(open.length) : fmtP(total ? invested / total : null, 0)) + '</text><text x=\"100\" y=\"116\" text-anchor=\"middle\" class=\"d-small\">' + esc(stockOnly ? pt(\"Posiciones\", \"Positions\") : K.invested) + \"</text></svg>\" +\n",
+      "beforeLine": 2445
+    },
+    {
+      "before": "    h += '<div class=\"duo\">' + (P.incompleteFees || missing.length ? '' : '<div class=\"panel\"><div><h3>' + esc(X.pending ? pt(\"Distribución de posiciones abiertas\", \"Open position allocation\") : K.allocTitle) + '</h3><p class=\"lede\">' + esc(X.pending ? pt(\"Peso dentro de las posiciones abiertas del registro PAPER, sin efectivo.\", \"Weight within the open positions in the PAPER record, excluding cash.\") : K.allocLede) + \"</p></div>\" + donut + '</div>') + '<div class=\"panel\"><div><h3>' + esc(K.barsTitle) + '</h3><p class=\"lede\">' + esc(K.barsLede) + \"</p></div>\" + bars + \"</div></div>\";\n",
+      "after": "    h += '<div class=\"duo\">' + (missing.length ? '' : '<div class=\"panel\"><div><h3>' + esc(stockOnly ? pt(\"Distribución de posiciones abiertas\", \"Open position allocation\") : K.allocTitle) + '</h3><p class=\"lede\">' + esc(stockOnly ? pt(\"Peso dentro de las posiciones abiertas del registro PAPER, sin efectivo.\", \"Weight within the open positions in the PAPER record, excluding cash.\") : K.allocLede) + \"</p></div>\" + donut + '</div>') + '<div class=\"panel\"><div><h3>' + esc(K.barsTitle) + '</h3><p class=\"lede\">' + esc(K.barsLede) + \"</p></div>\" + bars + \"</div></div>\";\n",
+      "beforeLine": 2454
+    },
+    {
+      "before": "  function equitySeries(liveTotal, before) {\n",
+      "after": "  function equitySeries(liveTotal, before, gross) {\n",
+      "beforeLine": 2501
+    },
+    {
+      "before": "    var incompleteFrom = unpublishedFeeDate();\n",
+      "after": "    var incompleteFrom = gross ? null : unpublishedFeeDate();\n",
+      "beforeLine": 2509
+    },
+    {
+      "before": "        cash += (sell ? o.shares * o.exec : -o.shares * o.exec) - (o.fee || 0);\n",
+      "after": "        cash += (sell ? o.shares * o.exec : -o.shares * o.exec) - (gross ? 0 : (o.fee || 0));\n",
+      "beforeLine": 2518
+    },
+    {
+      "before": "  function stage4Cards(r,date) {\n",
+      "after": "  function stage4Cards(r,date) {\n    date = (r.stage4Dashboard && r.stage4Dashboard.priceSession) || date;\n",
+      "beforeLine": 3449
+    }
+  ]
+}

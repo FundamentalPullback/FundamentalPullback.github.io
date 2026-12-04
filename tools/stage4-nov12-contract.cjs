@@ -2,6 +2,21 @@
 const fs=require('fs'),assert=require('assert/strict'),crypto=require('crypto');
 const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 function legacy(root,a){
+ // Remove the reviewed December 4 successor only in dated November fixtures.
+ const fresh=a.reports.filter(r=>r.id==='A789');
+ if(fresh.length){
+  assert.equal(fresh.length,1);
+  assert.equal(fresh[0].marketSession,'2026-12-04');
+  const mg=a.c.FP.ges.filter(r=>r[2]==='A789');
+  assert(mg.length===0||mg.length===8);
+  a.c.FP.ges=a.c.FP.ges.filter(r=>r[2]!=='A789');a.t.S.ges=a.t.PARTS.ges(a.c.FP.ges);
+  a.reports=a.reports.filter(r=>r.id!=='A789');a.t.S.lib=a.reports;a.c.window.FP_LIB.reports=a.reports;
+  a.c.window.FP_MANIFEST.libraryFiles=a.c.window.FP_MANIFEST.libraryFiles.filter(f=>f!=='data/lib-stage4-dec4.js');
+  const contract=require('./reviewed-ledger-contract.json');
+  a.c.FP.ops=a.c.FP.ops.slice(0,contract.priorOpsRowsIncludingHeader);
+  assert.equal(sha(JSON.stringify(a.c.FP.ops)),contract.priorOpsSha256);
+  a.t.S.ops=a.t.PARTS.ops(a.c.FP.ops);a.profiles=a.t.profiles();
+ }
  a=require("./scanner-nov17-contract.cjs").legacy(root,a);
  // Validate the reviewed Friday successor before replaying earlier reports.
  const close20=a.reports.filter(r=>r.id==='A603'),file20='data/lib-stage4-nov20.js';

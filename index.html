@@ -1875,7 +1875,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
     var C = t().col;
     var prow = positions().list;
     var totR = prow.some(function (p) { return p.realized === null; }) ? null : prow.reduce(function (a, p) { return a + p.realized; }, 0);
-    var totC = prow.reduce(function (a, p) { return a + p.cost; }, 0);
+    var totC = prow.some(function (p) { return p.cost === null; }) ? null : prow.reduce(function (a, p) { return a + p.cost; }, 0);
     var nOpen = prow.filter(function (p) { return p.shares > 0; }).length;
     h += '<div class="figures"><div class="fig"><b>' + nOpen + '</b><span>' + esc(pendingExitAccounting() ? pt("Abiertas según el diario PAPER histórico", "Open in historical PAPER ledger") : t().fOpen) + '</span></div><div class="fig"><b>' + esc(fmtM(totC, 0)) + '</b><span>' + esc(t().fCost) + '</span></div><div class="fig"><b class="' + signCls(totR) + '">' + esc(fmtM(totR, 0)) + '</b><span>' + esc(t().fReal) + '</span></div><div class="fig"><b>' + rows.length + '</b><span>' + esc(t().fTrades) + '</span></div></div>';
     h += '<div class="panel"><div><h3>' + esc(pendingExitAccounting() ? pt("Posiciones del diario PAPER histórico", "Historical PAPER ledger positions") : t().posTitle) + '</h3><p class="lede">' + esc(t().posLede) + '</p></div>' + table("pos", [
@@ -1925,7 +1925,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
   function grossAccountingPanel() {
     if(!unpublishedFeeDate()) return '';
     var gross=grossRecordedRealized(S.ops); if(gross===null) return '';
-    return '<section class="panel" data-gross-accounting="true"><h3>'+esc(pt('Resultado realizado bruto del registro publicado','Gross realized result of published trades'))+'</h3><b>'+esc(fmtM(gross))+'</b><p>'+esc(pt('Antes de todas las comisiones. Solo operaciones y precios publicados; no es el saldo del bróker ni el resultado neto. Los totales netos siguen pendientes de las comisiones no publicadas.','Before all fees. Published trades and prices only; this is not the broker balance or net result. Net totals remain pending unpublished fees.'))+'</p></section>';
+    return '<section class="panel" data-gross-accounting="true"><h3>'+esc(pt('Resultado realizado bruto del registro publicado','Gross realized result of published trades'))+'</h3><b>'+esc(fmtM(gross))+'</b><p>'+esc(pt('Antes de todas las comisiones. Solo operaciones publicadas; excluye las salidas sin registrar. No es el saldo del bróker ni el resultado neto.','Before all fees. Covers only published trades and excludes any unrecorded exits. Not the broker balance or net result.'))+'</p></section>';
   }
   function estimatedAccounting() { return (S.ops || []).some(function(r) { return /estimad|estimated/i.test(String(r.notes || "")) && r.fee !== null; }); }
   function incompleteAccountingNotice() {
@@ -1955,17 +1955,17 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
     var rows = (sourceRows || S.ops || []).filter(function (r) { return r.ticker; });
     rows.slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); }).forEach(function (r) {
       if (r.shares === null || r.exec === null) return;
-      var p = pos[r.ticker]; if (!p) { p = pos[r.ticker] = { ticker: r.ticker, shares: 0, cost: 0, realized: 0, stop: null }; order.push(r.ticker); }
+      var p = pos[r.ticker]; if (!p) { p = pos[r.ticker] = { ticker: r.ticker, shares: 0, cost: 0, grossCost: 0, realized: 0, stop: null }; order.push(r.ticker); }
       if (r.stop !== null) p.stop = r.stop;
       var ty = String(r.type || "").trim(), sell = /^(venta|sell)/i.test(ty);
       if (!sell && !/^(compra|buy)/i.test(ty)) { warn.push(r.ticker + " " + isoDay(r.date) + ": " + t().wUnknown + " «" + ty + "»"); return; }
       var fee = feeUnpublished(r) ? null : (r.fee || 0); if (fee === null) { incompleteFees = true; fees = null; } else if (fees !== null) fees += fee;
       if (sell && r.shares > p.shares + 1e-6) { warn.push(r.ticker + " " + isoDay(r.date) + ": " + t().wOversell); if (p.shares <= 0) return; r = Object.assign({}, r, { shares: p.shares }); }
-      if (!sell) { p.shares += r.shares; p.cost = p.cost !== null && fee !== null ? p.cost + r.shares * r.exec + fee : null; }
+      if (!sell) { p.shares += r.shares; p.grossCost += r.shares * r.exec; p.cost = p.cost !== null && fee !== null ? p.cost + r.shares * r.exec + fee : null; }
       else if (p.shares > 0) {
         var avg = p.cost !== null ? p.cost / p.shares : null, pnl = avg !== null && fee !== null ? r.shares * (r.exec - avg) - fee : null;
         sales.push({ ticker: r.ticker, date: r.date, pnl: pnl, ret: pnl !== null && avg ? r.exec / avg - 1 : null });
-        p.realized = p.realized !== null && pnl !== null ? p.realized + pnl : null; p.cost = p.cost !== null && avg !== null ? p.cost - r.shares * avg : null; p.shares -= r.shares;
+        p.realized = p.realized !== null && pnl !== null ? p.realized + pnl : null; p.grossCost -= r.shares * p.grossCost / p.shares; p.cost = p.cost !== null && avg !== null ? p.cost - r.shares * avg : null; p.shares -= r.shares;
       }
     });
     var list = order.map(function (k) { var p = pos[k]; if (Math.abs(p.shares) < 1e-6) { p.shares = 0; p.cost = 0; } p.avg = p.shares > 0 && p.cost !== null ? p.cost / p.shares : null; p.state = p.shares > 0 ? t().open : t().closed; return p; });
@@ -1992,8 +1992,8 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
   }
   function reconciliationNotice() {
     return notice(pt("Vista actual separada del historial PAPER", "Current view separate from PAPER history"),
-      pt("DOCU y CTSH cerraron el 18 de noviembre (Stage 4 A600). No figuran como abiertas. El historial conserva el registro publicado, que todavía no incorpora esas salidas; el efectivo y el valor total actuales no se infieren.",
-        "DOCU and CTSH closed on November 18 (Stage 4 A600). They are not shown as open. The historical PAPER record has not incorporated those exits; current cash and total account value are not inferred."));
+      pt("DOCU y CTSH cerraron el 18 de noviembre (Stage 4 A600). No figuran como abiertas. El diario público no contiene esas ejecuciones ni algunas comisiones de compra; no se infieren efectivo, patrimonio ni rentabilidad neta actuales.",
+        "DOCU and CTSH closed on November 18 (Stage 4 A600). They are not shown as open. The public ledger lacks those fills and some purchase fees. Current cash, account value and net performance are not inferred."));
   }
 
   /* ---------- positions: latest management review + latest valuation ---------- */
@@ -2046,7 +2046,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
       var x = '<div class="card pos-card"><div class="card-top"><div><div class="tick">' + esc(p.ticker) + '</div><div class="co">' + esc(company(p.ticker)) + "</div></div>" +
         (G && G.state ? '<span class="pill d-held">' + esc(en && G.stateEn ? G.stateEn : G.state) + "</span>" : "") + "</div>";
       x += '<div class="muted" style="font-size:0.82rem">' + (G ? esc(sub(K.review, { d: fmtD(G.date) })) + (G.rep ? ' · <button type="button" class="chip" data-libopen="' + esc(G.rep) + '">' + esc(G.rep) + " →</button>" : "") : esc(K.noReview)) + "</div>";
-      x += '<dl class="kv"><div><dt>' + esc(K.shares) + "</dt><dd>" + esc(fmtSh(p.shares)) + "</dd></div><div><dt>" + esc(K.avg) + "</dt><dd>" + esc(fmtM(p.avg)) + "</dd></div>" +
+      x += '<dl class="kv"><div><dt>' + esc(K.shares) + "</dt><dd>" + esc(fmtSh(p.shares)) + "</dd></div><div><dt>" + esc(p.avg === null ? pt("Coste medio sin comisiones", "Average cost before fees") : K.avg) + "</dt><dd>" + esc(fmtM(p.avg === null ? p.grossCost / p.shares : p.avg)) + "</dd></div>" +
         "<div><dt>" + esc(K.price) + "</dt><dd>" + esc(fmtM(p.price)) + "</dd></div><div><dt>" + esc(K.upl) + '</dt><dd class="' + signCls(p.upl) + '">' + esc(sgnM(p.upl, 0) + " · " + fmtP(p.uplPct)) + "</dd></div></dl>";
       var slDist = p.sv && p.price !== null ? 1 - p.sv / p.price : null;
       x += '<div class="pos-sl"><span>' + esc(K.sl) + "</span><b>" + esc(p.sv ? fmtM(p.sv) : "—") + "</b><small" + (slDist !== null && slDist < 0 ? ' class="neg"' : "") + ">" + esc(p.sv ? (slDist !== null ? (slDist < 0 ? K.below : sub(K.slSub, { p: fmtP(slDist) })) : "") : K.slNone) + "</small></div>";
@@ -2354,7 +2354,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
       p.dayPct = p.price !== null && p.prev ? p.price / p.prev - 1 : null;
     });
     function sum(list, k) { return list.reduce(function (a, x) { return a + (x[k] || 0); }, 0); }
-    var openCost = sum(open, "cost"), invested = missing.length ? null : sum(open, "value"), unreal = missing.length || P.incompleteFees ? null : sum(open, "upl"), realized = sum(P.list, "realized"), day = sum(open, "dayAmt");
+    var openCost = open.some(function(p) { return p.cost === null; }) ? null : sum(open, "cost"), invested = missing.length ? null : sum(open, "value"), unreal = missing.length || P.incompleteFees ? null : sum(open, "upl"), realized = sum(P.list, "realized"), day = sum(open, "dayAmt");
     if (P.incompleteFees) realized = null;
     var cash = cap !== null && realized !== null ? cap - openCost + realized : null;
     if (pending) { cash = null; realized = null; }
@@ -2378,7 +2378,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
     return { current: quotes.current, pending: pending, A: A, P: P, cap: cap, open: open, missing: missing, openCost: openCost, invested: invested, unreal: unreal, realized: realized, day: day, cash: cash, total: total, totPL: totPL, ret: ret, spyRet: spyRet, excess: excess, eq: eq, dayBase: dayBase, dayPct: dayPct };
   }
   function publishedAccountSummary(X) {
-    if (!X.pending) return X;
+    if (!X.pending && !X.P.incompleteFees) return X;
     var eq = X.eq || [], last = eq[eq.length - 1], prev = eq[eq.length - 2], base = X.cap;
     if (!last || !base) return X;
     var ret = last.v / base - 1, spyRet = last.b === null ? null : last.b / base - 1;
@@ -2411,8 +2411,12 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
         '<div id="eqchart" class="eqchart" role="img" aria-label="' + esc(K.eqAria) + '"></div><div id="eqtip" class="tip" hidden></div>';
     } else h += '<p class="muted">' + esc(K.noHist) + "</p>";
     h += "</div>";
-    h = (X.pending ? reconciliationNotice() : "") + grossAccountingPanel() + h;
-    h += incompleteAccountingNotice() + priceStatus() + livePanel(open, cash);
+    if (P.incompleteFees && !X.pending) {
+      var grossHistory = equitySeries(null, null, true), lastGross = grossHistory && grossHistory[grossHistory.length - 1];
+      if (lastGross) h += '<section class="panel" data-gross-history="true"><h3>' + esc(pt("Valor PAPER bruto al último cierre", "Gross PAPER value at the last close")) + '</h3><b>' + esc(fmtM(lastGross.v)) + '</b><p>' + esc(fmtD(lastGross.d) + ' · ' + pt("Reconstrucción con operaciones publicadas y cierres verificados, antes de todas las comisiones. No es el saldo del bróker. El gráfico superior conserva solo los cierres netos disponibles.", "Reconstructed from published fills and verified closes, before all fees. Not a broker balance. The chart above retains only available net closes.")) + '</p></section>';
+    }
+    h = (X.pending ? reconciliationNotice() : incompleteAccountingNotice()) + grossAccountingPanel() + h;
+    h += priceStatus() + livePanel(open, cash);
     var acctNote = lang === "en" && A.noteEn ? A.noteEn : A.note;
     if (acctNote) { var nm = /^([^:]{6,60}):\s*([\s\S]+)$/.exec(acctNote); h += nm ? '<details class="why-fold acct-note"><summary>' + esc(nm[1]) + "</summary><p>" + esc(nm[2]) + "</p></details>" : '<p class="acct-note">' + esc(acctNote) + "</p>"; }
     if (missing.length) h += notice(K.title, K.noPrice + " " + missing.join(", ") + ".");
@@ -2429,8 +2433,9 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
 
     /* allocation donut + P/L bars */
     var byVal = open.slice().sort(function (a, b) { return b.value - a.value; });
-    var slices = byVal.slice(0, 7).map(function (p, i) { return { label: p.ticker, value: p.value, color: "var(--s" + (i + 1) + ")" }; });
-    if (byVal.length > 7) slices.push({ label: K.others, value: sum(byVal.slice(7), "value"), color: "var(--s8)" });
+    var stockOnly = total === null, maxSlices = stockOnly ? 8 : 7;
+    var slices = byVal.slice(0, maxSlices).map(function (p, i) { return { label: p.ticker, value: p.value, color: "var(--s" + (i + 1) + ")" }; });
+    if (byVal.length > maxSlices) slices.push({ label: K.others, value: sum(byVal.slice(maxSlices), "value"), color: "var(--s8)" });
     if (cash > 0) slices.push({ label: K.cashLbl, value: cash, color: "var(--cashc)" });
     var tot = slices.reduce(function (a, s) { return a + s.value; }, 0) || 1;
     var R = 80, r0 = 52, cx = 100, cy = 100, ang = -Math.PI / 2, paths = "";
@@ -2442,7 +2447,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
       ang = a2;
     });
     var donut = '<div class="alloc"><svg viewBox="0 0 200 200" class="donut" role="img" aria-label="' + esc(slices.map(function (s) { return s.label + " " + fmtP(s.value / tot); }).join(", ")) + '">' + paths +
-      '<text x="100" y="96" text-anchor="middle" class="d-big">' + esc(X.pending ? String(open.length) : fmtP(total ? invested / total : null, 0)) + '</text><text x="100" y="116" text-anchor="middle" class="d-small">' + esc(X.pending ? pt("Posiciones", "Positions") : K.invested) + "</text></svg>" +
+      '<text x="100" y="96" text-anchor="middle" class="d-big">' + esc(stockOnly ? String(open.length) : fmtP(total ? invested / total : null, 0)) + '</text><text x="100" y="116" text-anchor="middle" class="d-small">' + esc(stockOnly ? pt("Posiciones", "Positions") : K.invested) + "</text></svg>" +
       '<ul class="alloc-list">' + slices.map(function (s) { return '<li><i style="background:' + s.color + '"></i><span class="t">' + esc(s.label) + '</span><span class="n">' + esc(fmtP(s.value / tot)) + '</span><span class="n muted">' + esc(fmtM(s.value, 0)) + "</span></li>"; }).join("") + "</ul></div>";
     var priced = open.filter(function (p) { return p.uplPct !== null; }).slice().sort(function (a, b) { return b.uplPct - a.uplPct; });
     var mx = Math.max.apply(null, priced.map(function (p) { return Math.abs(p.uplPct); }).concat([0.0001]));
@@ -2451,7 +2456,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
         var w = Math.abs(p.uplPct) / mx * 50, pos = p.uplPct >= 0;
         return '<div class="plrow" title="' + esc(p.ticker + " · " + fmtP(p.uplPct) + " · " + fmtM(p.upl, 0)) + '"><span class="t">' + esc(p.ticker) + '</span><span class="pltrack"><i class="plbar" style="' + (pos ? "left:50%" : "right:50%") + ";width:" + w.toFixed(2) + "%;background:var(" + (pos ? "--ok" : "--neg") + ')"></i></span><span class="v ' + signCls(p.uplPct) + '">' + esc(fmtP(p.uplPct)) + "</span></div>";
       }).join("") + "</div>";
-    h += '<div class="duo">' + (P.incompleteFees || missing.length ? '' : '<div class="panel"><div><h3>' + esc(X.pending ? pt("Distribución de posiciones abiertas", "Open position allocation") : K.allocTitle) + '</h3><p class="lede">' + esc(X.pending ? pt("Peso dentro de las posiciones abiertas del registro PAPER, sin efectivo.", "Weight within the open positions in the PAPER record, excluding cash.") : K.allocLede) + "</p></div>" + donut + '</div>') + '<div class="panel"><div><h3>' + esc(K.barsTitle) + '</h3><p class="lede">' + esc(K.barsLede) + "</p></div>" + bars + "</div></div>";
+    h += '<div class="duo">' + (missing.length ? '' : '<div class="panel"><div><h3>' + esc(stockOnly ? pt("Distribución de posiciones abiertas", "Open position allocation") : K.allocTitle) + '</h3><p class="lede">' + esc(stockOnly ? pt("Peso dentro de las posiciones abiertas del registro PAPER, sin efectivo.", "Weight within the open positions in the PAPER record, excluding cash.") : K.allocLede) + "</p></div>" + donut + '</div>') + '<div class="panel"><div><h3>' + esc(K.barsTitle) + '</h3><p class="lede">' + esc(K.barsLede) + "</p></div>" + bars + "</div></div>";
 
     /* statistics */
     var wins = (X.pending ? [] : P.sales).filter(function (s) { return s.pnl > 0; }), losses = (X.pending ? [] : P.sales).filter(function (s) { return s.pnl < 0; });
@@ -2498,7 +2503,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
 
   /* daily account value from closes, replaying the trades day by day */
   function isoDay(s) { var m = /^(\d{4}-\d{2}-\d{2})/.exec(String(s || "")); return m ? m[1] : null; }
-  function equitySeries(liveTotal, before) {
+  function equitySeries(liveTotal, before, gross) {
     var H = S.hist, A = S.acct;
     if (!H || !H.SPY || !A || A.capital === null || !S.ops) return null;
     var first = (S.ops.map(function (r) { return isoDay(r.date); }).filter(Boolean).sort())[0];
@@ -2506,7 +2511,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
     var days = Object.keys(H.SPY).sort();
     var prior = days.filter(function (d) { return d < first; });
     var start = prior.length ? prior[prior.length - 1] : days[0];
-    var incompleteFrom = unpublishedFeeDate();
+    var incompleteFrom = gross ? null : unpublishedFeeDate();
     days = days.filter(function (d) { return d >= start && (!incompleteFrom || d < incompleteFrom) && (!before || d < before); });
     var ops = S.ops.filter(function (r) { return r.ticker && r.shares !== null && r.exec !== null && isoDay(r.date); })
       .slice().sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
@@ -2515,7 +2520,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
       while (k < ops.length && isoDay(ops[k].date) <= d) {
         var o = ops[k++], sell = /^(venta|sell)/i.test(String(o.type || "").trim());
         sh[o.ticker] = (sh[o.ticker] || 0) + (sell ? -o.shares : o.shares); lastExec[o.ticker] = o.exec;
-        cash += (sell ? o.shares * o.exec : -o.shares * o.exec) - (o.fee || 0);
+        cash += (sell ? o.shares * o.exec : -o.shares * o.exec) - (gross ? 0 : (o.fee || 0));
       }
       var v = cash, complete = true;
       Object.keys(sh).forEach(function (tk) {
@@ -3447,6 +3452,7 @@ body:has(.profile-navigation) #main { width:100%; max-width:1300px; padding-left
     return (r.profiles||[]).filter(function(p){return p.kind==='management';}).map(function(p){return {ticker:p.ticker,summary:p.summary,summaryEn:p.summaryEn};});
   }
   function stage4Cards(r,date) {
+    date = (r.stage4Dashboard && r.stage4Dashboard.priceSession) || date;
     var positions=stage4Positions(r),missing=pt('No disponible','Not available');
     if(!positions.length)return '<p class="s4-empty">'+esc(pt('Este informe no dispone de un resumen por posición. Consulta el original abajo.','This report has no per-position summary. See the original below.'))+'</p>';
     function money(v){return v==null?missing:'$'+Number(v).toLocaleString(lang==='es'?'es-ES':'en-US',{minimumFractionDigits:2,maximumFractionDigits:2});}

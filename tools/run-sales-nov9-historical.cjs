@@ -9,6 +9,9 @@ const start='// Protection state remains explicit: proposed JXN level is not a s
 assert.equal(original.split(start).length,2);assert.equal(original.split(end).length,2);assert(original.indexOf(start)<original.indexOf(end));
 const readHtml="const html=fs.readFileSync(root+'/index.html','utf8');";
 assert.equal(original.split(readHtml).length,2);
-const projected=original.replace(readHtml,"const html=require('./portfolio-ui-contract.cjs').priorHtml(root,fs.readFileSync(root+'/index.html','utf8'));").replace(start,"const stage4CurrentGes=t.S.ges;try{t.S.ges=stage4CurrentGes.filter(r=>!['A494','A547'].includes(r.rep));\n"+start).replace(end,"}finally{t.S.ges=stage4CurrentGes;}\n"+end);
+const accountingFixture="const fixture=require('./load-accounting-nov6-fixture.cjs')();";
+assert.equal(original.split(accountingFixture).length,2);
+const projection="const ledger=require('./reviewed-ledger-contract.json'); F.ops=F.ops.slice(0,ledger.priorOpsRowsIncludingHeader); assert.equal(require('crypto').createHash('sha256').update(JSON.stringify(F.ops)).digest('hex'),ledger.priorOpsSha256); t.S.ops=t.PARTS.ops(F.ops); c.window.FP_MANIFEST.latestTradeAt='2026-11-09T20:57:24Z';";
+const projected=original.replace(accountingFixture,projection+'\n'+accountingFixture).replace(readHtml,"const html=require('./portfolio-ui-contract.cjs').priorHtml(root,fs.readFileSync(root+'/index.html','utf8'));").replace(start,"const stage4CurrentGes=t.S.ges;try{t.S.ges=stage4CurrentGes.filter(r=>!['A494','A547'].includes(r.rep));\n"+start).replace(end,"}finally{t.S.ges=stage4CurrentGes;}\n"+end);
 const m=new Module(filename,module);m.filename=filename;m.paths=Module._nodeModulePaths(__dirname);m._compile(projected,filename);
 console.log('PASS immutable sales suite on reviewed pre-exit UI; dated pre-adoption protection uses explicit management projection. Current Portfolio behavior is tested separately.');

@@ -5,6 +5,14 @@ const sha=x=>crypto.createHash('sha256').update(x).digest('hex');
 const beforeSha='e6bcf0b9a89e899f44e45d0a26435a06f3ffb23e9260c2439e5d83323d3d7c91';
 const afterSha='ba1935871a2824a076b5a1809f4330b24e8dfcd1c86cfdf8dccf50527b117b6f';
 function priorHtml(root,html) {
+  const dec4 = JSON.parse(fs.readFileSync(root+'/tools/dec4-ui-contract.json','utf8'));
+  if(sha(html)===dec4.afterSha256){
+    for(const h of dec4.replacements.slice().reverse()){
+      assert.equal(html.split(h.after).length,2,'Unique reviewed December 4 UI hunk');
+      html=html.replace(h.after,()=>h.before);
+    }
+    assert.equal(sha(html),dec4.beforeSha256,'Exact predecessor before December 4 reconciliation');
+  }
   // Restore the exact predecessor for date-scoped historical UI assertions.
   const op=JSON.parse(fs.readFileSync(root+'/tools/opening-fichas-nov25-ui-contract.json','utf8'));
   if(sha(html)===op.afterSha256){

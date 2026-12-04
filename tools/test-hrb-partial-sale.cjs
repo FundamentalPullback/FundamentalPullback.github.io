@@ -6,7 +6,7 @@ m._compile(fs.readFileSync(filename,'utf8').replace('profileRoute,renderProfile,
 const a=m.exports(root,require('./portfolio-ui-contract.cjs').priorHtml),t=a.t,sha=s=>crypto.createHash('sha256').update(s).digest('hex');
 // Keep the November 6 reconciliation as a dated scenario, not a prohibition on
 // subsequent reviewed executions. The current ledger remains independently frozen.
-assert.equal(a.c.FP.ops.length,31,'Review any additional executions before publication');
+assert.equal(a.c.FP.ops.length,require('./reviewed-ledger-contract.json').opsRowsIncludingHeader,'Review any additional executions before publication');
 assert.equal(sha(JSON.stringify(a.c.FP.ops)),require('./reviewed-ledger-contract.json').opsSha256,'Reviewed current ledger unchanged');
 const ops=clone(a.c.FP.ops.slice(0,27));t.S.ops=t.PARTS.ops(ops);
 const fixture=require('./load-accounting-nov6-fixture.cjs')();
