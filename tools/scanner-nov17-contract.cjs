@@ -2,7 +2,23 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require('node:crypto');
 const sha=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 function legacy(root,a){
- const q=JSON.parse(fs.readFileSync(root+'/tools/scanner-nov21-prior.json')), mf=a.c.window.FP_MANIFEST;
+ const mf=a.c.window.FP_MANIFEST;
+ // Archive fixtures are replayed without the two later historical imports.
+ const later=[['2026-11-24',215,'data/scan-5574.js','A790'],['2026-11-28',235,'data/scan-5809.js','A791']];
+ const library='data/lib-scanner-nov24-nov28.js';
+ for(const [date,count,file,id] of later) if(mf.files.includes(file)){
+  const rows=a.c.FP.scan.filter(r=>r[0]===date), audit=a.c.window.FP_SCAN_AUDIT[date];
+  assert.equal(rows.length,count);assert.equal(audit.rowCount,count);assert.equal(audit.certifiedClose,false);
+  assert.equal(a.reports.find(r=>r.id===id).scannerDate,date);
+  a.c.FP.scan=a.c.FP.scan.filter(r=>r[0]!==date);delete a.c.window.FP_SCAN_AUDIT[date];
+  a.reports=a.reports.filter(r=>r.id!==id);mf.files=mf.files.filter(f=>f!==file);mf.scanRows-=count;
+ }
+ if(mf.libraryFiles.includes(library)){
+  mf.libraryFiles=mf.libraryFiles.filter(f=>f!==library);mf.scannerAsOf='2026-11-20';
+  a.t.S.scan=a.t.PARTS.scan([a.c.FP.scanHead].concat(a.c.FP.scan));
+  a.t.S.lib=a.reports;a.c.window.FP_LIB.reports=a.reports;
+ }
+ const q=JSON.parse(fs.readFileSync(root+'/tools/scanner-nov21-prior.json'));
  if(mf.files.includes(q.scanFile)){
   const ids=new Set(q.reportIDs), rows=a.c.FP.scan.filter(r=>r[0]===q.date), reports=a.reports.filter(r=>ids.has(r.id));
   assert.equal(rows.length,q.rows);assert.equal(sha(rows),q.scanHash);
