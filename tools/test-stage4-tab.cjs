@@ -121,7 +121,7 @@ if(dec4){
 const telDec4=reports.find(r=>r.id==='A792');
 assert(telDec4,'December 4 TEL intraday report');
 assert.equal(telDec4.stage4Dashboard.priceSession,'2026-12-03');
-assert.equal(t.stage4Reports()[0].report.id,'A792');
+assert.equal(t.stage4Reports().find(x=>x.date==='2026-12-04')?.report.id,'A792');
 const telCard=t.stage4Positions(telDec4).find(p=>p.ticker==='TEL');
 assert.equal(t.stage4Positions(telDec4).length,9);
 assert.equal(telCard.price,216.41);
@@ -131,3 +131,18 @@ assert(telCard.inactive);
 assert.match(telDec4.text,/35 acciones a \$216,70/);
 assert.match(telDec4.text,/Stop manual de referencia \$196,00/);
 assert(!/\b\d{2}:\d{2}:\d{2}\b|libfile_|Sentinel_|Calpico/.test(telDec4.text));
+
+const dec7=reports.find(r=>r.id==='A797');
+assert(dec7,'December 7 closing review is registered');
+assert.equal(dec7.marketSession,'2026-12-07');
+assert.equal(dec7.effectiveSession,'2026-12-08');
+assert.equal(t.stage4Reports().find(x=>x.date==='2026-12-07')?.report.id,'A797');
+assert.match(dec7.text,/TXN: salida señalada.*ejecución no confirmada/);
+assert.match(dec7.text,/TEL.*196,00 de referencia/);
+assert(!/Sentinel_|libfile_|\.png|Robinhood Rewards|Calpico|\b\d{2}:\d{2}:\d{2}\b/.test(dec7.text));
+for(const lang of ['es','en']) {
+ t.setLang(lang);t.profileRoute('stage4/A797');const h=t.vStage4();
+ assert(h.includes('value="A797" selected')&&h.includes('href="#biblioteca/A797"'));
+ assert(h.includes('272,23')&&h.includes('613,49'));
+}
+console.log('PASS Dec7 closing review: trigger not a fill, reference levels, bilingual dated navigation, and Dec4 archive preserved.');
