@@ -3,6 +3,42 @@ const fs=require('node:fs'),assert=require('node:assert/strict'),crypto=require(
 const sha=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 function legacy(root,a){
  const mf=a.c.window.FP_MANIFEST;
+ // Replay the frozen November fixture after verifying the exact December imports.
+ const pinned=(file,expect)=>{
+  const b=fs.readFileSync(root+'/'+file);
+  assert.equal(crypto.createHash('sha1').update('blob '+b.length+'\0').update(b).digest('hex'),expect,file+' reviewed blob');
+ };
+ const december=[
+  {date:'2026-12-04',rows:210,file:'data/scan-6019.js',blob:'6e4a5b4eee426e88b5ebd3c46dd69bf3432a25ce',lib:'data/lib-scanner-dec4.js',libBlob:'27d98233513b882346bfab42be4359cb6af8fd06',ids:['A793']},
+  {date:'2026-12-07',rows:213,file:'data/scan-6232.js',blob:'2345e7624ec272f55f7c9eeaaf54467871801a81',lib:'data/lib-robinhood-dec7.js',libBlob:'14b30b677c128bbeb32226da1d4aebf86959324d',ids:['A794','A795','A796']},
+ ];
+ let projectedDecember=false;
+ for(const x of december){
+  const rows=a.c.FP.scan.filter(r=>r[0]===x.date), reports=a.reports.filter(r=>x.ids.includes(r.id));
+  const has=mf.files.includes(x.file),hasLib=mf.libraryFiles.includes(x.lib), audit=a.c.window.FP_SCAN_AUDIT[x.date];
+  if(!has&&!hasLib&&!rows.length&&!reports.length&&!audit)continue;
+  assert(has&&hasLib,x.date+' partial December append');pinned(x.file,x.blob);pinned(x.lib,x.libBlob);
+  assert.equal(rows.length,x.rows);assert.equal(new Set(rows.map(r=>r[1])).size,x.rows);
+  assert.deepEqual(Array.from(reports,r=>r.id).sort(),x.ids);
+  if(x.date==='2026-12-04'){
+   assert.equal(audit,undefined);
+   pinned('data/scanner-diagnostics-2026-12-04.json','ebcd2aa43446c4be88d2064ff65e7152732114ce');
+  }else{
+   assert.equal(audit.rowCount,213);assert.equal(audit.priorityCount,111);assert.equal(audit.certifiedClose,false);
+   assert.equal(audit.reportId,'A794');assert.equal(audit.reconciliationReportId,'A796');
+   delete a.c.window.FP_SCAN_AUDIT[x.date];
+  }
+  a.c.FP.scan=a.c.FP.scan.filter(r=>r[0]!==x.date);
+  a.reports=a.reports.filter(r=>!x.ids.includes(r.id));
+  mf.files=mf.files.filter(f=>f!==x.file);mf.libraryFiles=mf.libraryFiles.filter(f=>f!==x.lib);
+  mf.scanRows-=x.rows;projectedDecember=true;
+ }
+ if(projectedDecember){
+  mf.scannerAsOf=a.c.FP.scan.map(r=>r[0]).sort().at(-1);
+  a.t.S.scan=a.t.PARTS.scan([a.c.FP.scanHead].concat(a.c.FP.scan));
+  a.t.S.lib=a.reports;a.c.window.FP_LIB.reports=a.reports;
+  a.profiles=a.t.profiles();
+ }
  // Archive fixtures are replayed without the two later historical imports.
  const later=[['2026-11-24',215,'data/scan-5574.js','A790'],['2026-11-28',235,'data/scan-5809.js','A791']];
  const library='data/lib-scanner-nov24-nov28.js';

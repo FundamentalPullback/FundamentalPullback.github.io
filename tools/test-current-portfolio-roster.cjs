@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict'),Modu
 const root=path.resolve(__dirname,'..'),filename=path.join(__dirname,'load-stock-profiles.cjs'),m=new Module(filename,module);m.filename=filename;m.paths=module.paths;
 m._compile(fs.readFileSync(filename,'utf8').replace('profileRoute,renderProfile,','profileRoute,renderProfile,positions,currentPositions,pendingExitAccounting,acctCalc,publishedAccountSummary,approvalStatus,vCartera,vPosiciones,vInicio,vOperaciones,equitySeries,'),filename);
 const {t}=m.exports(root), ids=x=>Array.from(x,p=>p.ticker).sort();
-const expected=['ADSK','BSY','EXLS','FA','H','TEL','TXN','ULTA'];
+const expected=['ADSK','BSY','EXLS','FA','H','TEL','ULTA'];
 assert.deepEqual(ids(t.currentPositions()),expected);
 assert.deepEqual(ids(t.positions().list.filter(p=>p.shares>0)),expected);
 assert.equal(t.pendingExitAccounting(),false);
@@ -16,7 +16,7 @@ const gross=t.equitySeries(null,null,true);
 assert.equal(gross.at(-1).d,t.S.snapshot);
 assert(Number.isFinite(gross.at(-1).v));
 assert(gross.length>C.eq.length);
-for(const ticker of ['ASO','DOCU','CTSH','JXN'])assert.equal(t.positions().list.find(p=>p.ticker===ticker).shares,0);
+for(const ticker of ['ASO','DOCU','CTSH','JXN','TXN'])assert.equal(t.positions().list.find(p=>p.ticker===ticker).shares,0);
 const summary=t.publishedAccountSummary(C);
 assert.equal(summary.date,'2026-11-17');assert.equal(summary.total,C.eq.at(-1).v);
 assert(Number.isFinite(summary.excess)&&Number.isFinite(summary.day));
@@ -33,14 +33,14 @@ for(const lang of ['es','en']){
  for(const k of expected)assert(donut.includes('>'+k+'<'),k); assert(!donut.includes(lang==='en'?'Others':'Otras'));
  for(const k of ['EXLS','ULTA'])assert(bars.includes('>'+k+'<'),k);
  for(const k of ['ADSK','BSY','FA','H','TXN'])assert(!bars.includes('>'+k+'<'),'Unknown fee does not imply a net P&L: '+k);
- for(const k of ['ASO','DOCU','CTSH','JXN','Cash','Efectivo'])assert(!donut.includes('>'+k+'<')&&!bars.includes('>'+k+'<'),k);
+ for(const k of ['ASO','DOCU','CTSH','JXN','TXN','Cash','Efectivo'])assert(!donut.includes('>'+k+'<')&&!bars.includes('>'+k+'<'),k);
  const pos=t.vPosiciones();for(const tk of expected)assert(pos.includes('class="tick">'+tk+'<'));
  assert(!pos.includes('class="tick">DOCU<')&&!pos.includes('class="tick">CTSH<'));
  assert(html.includes('data-gross-history="true"'));
- assert(t.vOperaciones().includes('ASO'));
+ assert(t.vOperaciones().includes('ASO')&&t.vOperaciones().includes('TXN'));
 }
 const old=t.S.ops.find(r=>r.ticker==='CTSH'&&r.shares===41);
 t.S.ops.push({...old,date:'2026-11-23 10:00',shares:5,exec:60,fee:0});
 assert.equal(t.currentPositions().find(p=>p.ticker==='CTSH').shares,5,'A later recorded purchase reopens without bringing back old shares');
 assert.equal(t.pendingExitAccounting(),false,'A later position does not change a reconciled earlier exit');
-console.log('PASS verified current 8 positions, bilingual cards, archive and reopen behavior.');
+console.log('PASS verified current 7 positions, bilingual cards, archive and reopen behavior.');

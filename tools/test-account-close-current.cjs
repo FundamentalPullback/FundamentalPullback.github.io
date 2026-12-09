@@ -9,6 +9,11 @@ assert.equal(sha(JSON.stringify(c.FP.ops)),contract.opsSha256,'Current public le
 assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.priorOpsRowsIncludingHeader))),contract.priorOpsSha256,'Prior reviewed ledger prefix remains immutable');
 assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec4BeforeTelRowsIncludingHeader))),contract.dec4BeforeTelSha256,'December 4 pre-TEL ledger matches the reviewed publication');
 assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec4ThroughTelRowsIncludingHeader))),contract.dec4ThroughTelSha256,'December 4 ledger through TEL remains immutable');
+assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec7ThroughJxnRowsIncludingHeader))),contract.dec7ThroughJxnSha256,'December 7 ledger through JXN remains immutable');
+const txn=t.S.ops.filter(o=>o.ticker==='TXN');
+assert.equal(txn.length,2);
+assert.deepEqual(Array.from(txn,o=>[o.date,o.type,o.shares,o.exec,o.fee]),[['2026-12-02','Compra',27,287.73,null],['2026-12-09','Venta',27,278.82,null]]);
+assert.equal(Math.round(100*27*(txn[1].exec-txn[0].exec)),-24057);
 const exitJXN=t.S.ops.filter(o=>o.ticker==='JXN').at(-1);
 assert.deepEqual([exitJXN.date,exitJXN.type,exitJXN.shares,exitJXN.exec,exitJXN.fee],['2026-12-07','Venta',60,124.01,0.16]);
 const latestTEL=t.S.ops.filter(o=>o.ticker==='TEL').at(-1);
