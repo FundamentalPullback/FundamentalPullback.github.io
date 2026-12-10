@@ -11,6 +11,7 @@ function legacy(root,a){
  const december=[
   {date:'2026-12-04',rows:210,file:'data/scan-6019.js',blob:'6e4a5b4eee426e88b5ebd3c46dd69bf3432a25ce',lib:'data/lib-scanner-dec4.js',libBlob:'27d98233513b882346bfab42be4359cb6af8fd06',ids:['A793']},
   {date:'2026-12-07',rows:213,file:'data/scan-6232.js',blob:'2345e7624ec272f55f7c9eeaaf54467871801a81',lib:'data/lib-robinhood-dec7.js',libBlob:'14b30b677c128bbeb32226da1d4aebf86959324d',ids:['A794','A795','A796']},
+  {date:'2026-12-08',rows:193,file:'data/scan-6425.js',blob:'9c7ce2eaa8a2ba5cf6a31fb81bd5240159906d84',lib:'data/lib-robinhood-dec8.js',libBlob:'cfa88f80212ee7e3be11b7d16e26c1d294bfdd23',ids:['A798','A799','A800','A801'],priority:105,auditId:'A798',reconciliationId:'A799'},
  ];
  let projectedDecember=false;
  for(const x of december){
@@ -24,8 +25,8 @@ function legacy(root,a){
    assert.equal(audit,undefined);
    pinned('data/scanner-diagnostics-2026-12-04.json','ebcd2aa43446c4be88d2064ff65e7152732114ce');
   }else{
-   assert.equal(audit.rowCount,213);assert.equal(audit.priorityCount,111);assert.equal(audit.certifiedClose,false);
-   assert.equal(audit.reportId,'A794');assert.equal(audit.reconciliationReportId,'A796');
+   assert.equal(audit.rowCount,x.rows);assert.equal(audit.priorityCount,x.priority??111);assert.equal(audit.certifiedClose,false);
+   assert.equal(audit.reportId,x.auditId??'A794');assert.equal(audit.reconciliationReportId,x.reconciliationId??'A796');
    delete a.c.window.FP_SCAN_AUDIT[x.date];
   }
   a.c.FP.scan=a.c.FP.scan.filter(r=>r[0]!==x.date);
