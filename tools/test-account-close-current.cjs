@@ -11,6 +11,18 @@ assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec4BeforeTelRowsInclu
 assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec4ThroughTelRowsIncludingHeader))),contract.dec4ThroughTelSha256,'December 4 ledger through TEL remains immutable');
 assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec7ThroughJxnRowsIncludingHeader))),contract.dec7ThroughJxnSha256,'December 7 ledger through JXN remains immutable');
 assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec9ThroughTxnRowsIncludingHeader))),contract.dec9ThroughTxnSha256,'December 9 ledger through TXN remains immutable');
+assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec11ThroughAdskRowsIncludingHeader))),contract.dec11ThroughAdskSha256,'December 11 ledger through ADSK remains immutable');
+const sells=t.S.ops.filter(o=>o.date==='2026-12-15');
+assert.deepEqual(Array.from(sells,o=>[o.ticker,o.type,o.shares,o.exec,o.fee]),[['FA','Venta',122,20.74,0.06],['BSY','Venta',195,39.16,0.16]]);
+const audit=Array.from(sells,y=>{
+ const buy=t.S.ops.find(o=>o.ticker===y.ticker&&o.type==='Compra');
+ assert.equal(buy.shares,y.shares);
+ assert.equal(buy.fee,null);
+ return Math.round(100*y.shares*(y.exec-buy.exec));
+});
+assert.deepEqual(audit,[-17446,-49725]);
+assert.equal(audit.reduce((a,b)=>a+b,0),-67171);
+assert.equal(t.positions().list.filter(p=>['FA','BSY'].includes(p.ticker)).reduce((qty,p)=>qty+p.shares,0),0);
 const adsk=t.S.ops.filter(o=>o.ticker==='ADSK');
 assert.deepEqual(Array.from(adsk,o=>[o.date,o.type,o.shares,o.exec,o.fee]),[['2026-11-30','Compra',32,251.48,null],['2026-12-11','Venta',32,228.55,null]]);
 assert.equal(Math.round(100*32*adsk[1].exec),731360);
