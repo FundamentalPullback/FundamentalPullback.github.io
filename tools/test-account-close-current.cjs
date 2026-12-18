@@ -12,6 +12,21 @@ assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec4ThroughTelRowsIncl
 assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec7ThroughJxnRowsIncludingHeader))),contract.dec7ThroughJxnSha256,'December 7 ledger through JXN remains immutable');
 assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec9ThroughTxnRowsIncludingHeader))),contract.dec9ThroughTxnSha256,'December 9 ledger through TXN remains immutable');
 assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec11ThroughAdskRowsIncludingHeader))),contract.dec11ThroughAdskSha256,'December 11 ledger through ADSK remains immutable');
+assert.equal(sha(JSON.stringify(c.FP.ops.slice(0,contract.dec15ThroughBsyRowsIncludingHeader))),contract.dec15ThroughBsySha256,'December 15 ledger through BSY remains immutable');
+const currentSells=t.S.ops.filter(o=>o.date==='2026-12-17');
+assert.deepEqual(Array.from(currentSells,o=>[o.ticker,o.type,o.shares,o.exec,o.fee]),[['H','Venta',43,184.98,null],['ULTA','Venta',16,620.60,null]]);
+const basisCheck = Array.from(currentSells, sale=>{
+ const prior=t.S.ops.filter(o=>o.ticker===sale.ticker && o.date.slice(0,10)<sale.date);
+ const pos=t.positions(prior).list.find(p=>p.ticker===sale.ticker);
+ assert.equal(pos.shares,sale.shares);
+ assert.equal(t.positions().list.find(p=>p.ticker===sale.ticker).shares,0);
+ assert.equal(t.positions().sales.find(p=>p.ticker===sale.ticker&&p.date===sale.date).pnl,null);
+ return [Math.round(100*pos.grossCost/pos.shares),Math.round(100*(sale.shares*sale.exec-pos.grossCost))];
+});
+assert.deepEqual(basisCheck,[[18757,-11137],[54832,115648]]);
+assert.match(currentSells[0].signal,/motivo no verificado/);
+assert(!currentSells[0].signal.match(/stop|trailing/i));
+assert(!JSON.stringify(c.FP.ops.slice(45)).match(/Rewards|account[_ -]?id|data:image|libfile_|Sentinel_|\d{2}:\d{2}:\d{2}|https?:|Robinhood|Webull/i));
 const sells=t.S.ops.filter(o=>o.date==='2026-12-15');
 assert.deepEqual(Array.from(sells,o=>[o.ticker,o.type,o.shares,o.exec,o.fee]),[['FA','Venta',122,20.74,0.06],['BSY','Venta',195,39.16,0.16]]);
 const audit=Array.from(sells,y=>{

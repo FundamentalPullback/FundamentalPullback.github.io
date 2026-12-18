@@ -2,7 +2,7 @@ const fs=require('fs'),path=require('path'),assert=require('assert/strict'),Modu
 const root=path.resolve(__dirname,'..'),filename=path.join(__dirname,'load-stock-profiles.cjs'),m=new Module(filename,module);m.filename=filename;m.paths=module.paths;
 m._compile(fs.readFileSync(filename,'utf8').replace('profileRoute,renderProfile,','profileRoute,renderProfile,positions,currentPositions,pendingExitAccounting,acctCalc,publishedAccountSummary,approvalStatus,vCartera,vPosiciones,vInicio,vOperaciones,equitySeries,'),filename);
 const {t}=m.exports(root), ids=x=>Array.from(x,p=>p.ticker).sort();
-const expected=['EXLS','H','TEL','ULTA'];
+const expected=['EXLS','TEL'];
 assert.deepEqual(ids(t.currentPositions()),expected);
 assert.deepEqual(ids(t.positions().list.filter(p=>p.shares>0)),expected);
 assert.equal(t.pendingExitAccounting(),false);
@@ -14,9 +14,9 @@ assert(H.eq.at(-1).d<t.S.snapshot,'Net historical totals do not include unpriced
 assert.deepEqual(Array.from(C.eq),Array.from(H.eq));
 const gross=t.equitySeries(null,null,true);
 assert.equal(gross.at(-1).d,t.S.snapshot);
-assert(Number.isFinite(gross.at(-1).v));
+assert.equal(Math.round(gross.find(g=>g.d==='2026-12-17').v*100),10514667,'Gross PAPER value reflects both fills against the already-published marks');
 assert(gross.length>C.eq.length);
-for(const ticker of ['ASO','DOCU','CTSH','JXN','TXN','ADSK','FA','BSY'])assert.equal(t.positions().list.find(p=>p.ticker===ticker).shares,0);
+for(const ticker of ['ASO','DOCU','CTSH','JXN','TXN','ADSK','FA','BSY','H','ULTA'])assert.equal(t.positions().list.find(p=>p.ticker===ticker).shares,0);
 const summary=t.publishedAccountSummary(C);
 assert.equal(summary.date,'2026-11-17');assert.equal(summary.total,C.eq.at(-1).v);
 assert(Number.isFinite(summary.excess)&&Number.isFinite(summary.day));
@@ -31,11 +31,12 @@ for(const lang of ['es','en']){
  assert(html.indexOf(lang==='en'?'Incomplete public accounting':'Contabilidad pública incompleta')<html.indexOf('class="hero-num"'));
  const donut=html.match(/<ul class="alloc-list">([\s\S]*?)<\/ul>/)[1], bars=html.match(/<div class="plbars"([\s\S]*?)<\/div><\/div><\/div>/)[1];
  for(const k of expected)assert(donut.includes('>'+k+'<'),k); assert(!donut.includes(lang==='en'?'Others':'Otras'));
- for(const k of ['EXLS','ULTA'])assert(bars.includes('>'+k+'<'),k);
- for(const k of ['BSY','FA','H'])assert(!bars.includes('>'+k+'<'),'Unknown fee does not imply a net P&L: '+k);
- for(const k of ['ASO','DOCU','CTSH','JXN','TXN','ADSK','FA','BSY','Cash','Efectivo'])assert(!donut.includes('>'+k+'<')&&!bars.includes('>'+k+'<'),k);
+ for(const k of ['EXLS'])assert(bars.includes('>'+k+'<'),k);
+ for(const k of ['BSY','FA','H','ULTA'])assert(!bars.includes('>'+k+'<'),'Unknown fee does not imply a net P&L: '+k);
+ for(const k of ['ASO','DOCU','CTSH','JXN','TXN','ADSK','FA','BSY','H','Cash','Efectivo'])assert(!donut.includes('>'+k+'<')&&!bars.includes('>'+k+'<'),k);
  const pos=t.vPosiciones();for(const tk of expected)assert(pos.includes('class="tick">'+tk+'<'));
- assert(!pos.includes('class="tick">DOCU<')&&!pos.includes('class="tick">CTSH<')&&!pos.includes('class="tick">ADSK<'));
+ assert(!pos.includes('class="tick">DOCU<')&&!pos.includes('class="tick">CTSH<')&&!pos.includes('class="tick">ADSK<')&&!pos.includes('class="tick">H<')&&!pos.includes('class="tick">ULTA<'));
+ assert(!donut.includes('>ULTA<'));
  assert(html.includes('data-gross-history="true"'));
  assert(t.vOperaciones().includes('ASO')&&t.vOperaciones().includes('TXN')&&t.vOperaciones().includes('ADSK'));
 }
@@ -43,4 +44,4 @@ const old=t.S.ops.find(r=>r.ticker==='CTSH'&&r.shares===41);
 t.S.ops.push({...old,date:'2026-11-23 10:00',shares:5,exec:60,fee:0});
 assert.equal(t.currentPositions().find(p=>p.ticker==='CTSH').shares,5,'A later recorded purchase reopens without bringing back old shares');
 assert.equal(t.pendingExitAccounting(),false,'A later position does not change a reconciled earlier exit');
-console.log('PASS verified current 4 positions, bilingual cards, archive and reopen behavior.');
+console.log('PASS verified current 2 positions, bilingual cards, archive and reopen behavior.');
